@@ -5,9 +5,9 @@ from rich.pretty import pprint   #美化打印
 #from rich import print  #覆盖print的美化打印
 
 ollama_model = ChatOpenAI(
-    model="qwen2.5:0.5b",
+    model="qwen2.5-coder:7b",
     api_key="ollama",  # 👈 Ollama 不校验 Key，但 ChatOpenAI 要求非空，占位即可
-    base_url="http://localhost:11433/v1",  # http://ollama:11434/v1
+    base_url="http://localhost:11434/v1",  # http://ollama:11434/v1
 )
 
 

@@ -11,7 +11,7 @@
 | 数据库 | PostgreSQL 15（业务数据 + LangGraph Checkpoint/Store 记忆持久化） |
 | 缓存/令牌 | Redis 7（刷新令牌存储） |
 | 本地模型 | Ollama（本地大模型推理，OpenAI 兼容端点） |
-| 前端 | 原生 HTML/JS 单页应用（marked + highlight.js + DOMPurify） |
+| 前端 | Vue 3 + Vite 组件化单页应用（marked + highlight.js + DOMPurify） |
 | 部署 | Docker Compose + Nginx 反向代理 |
 
 ## 项目结构
@@ -34,10 +34,16 @@
 │   ├── system_prompt.py    # Agent 基础系统提示词
 │   ├── dockerfile          # 后端镜像（python:3.11-slim，非 root 运行）
 │   └── requirements.txt
-├── frontend/
-│   └── index.html          # 深色主题聊天 IDE 界面（登录/注册/对话/Agent 状态面板）
-├── nginx/
-│   └── default.conf        # 静态页面托管 + /api/ 反向代理到 backend:8000
+├── frontend/               # 前端独立工程（Vue 3 + Vite）
+│   ├── src/
+│   │   ├── components/     # 登录、布局、对话、审批、配置、状态等组件
+│   │   ├── composables/    # 鉴权、提示音、Toast 等组合式逻辑
+│   │   ├── services/       # Token 会话、HTTP/刷新令牌封装
+│   │   └── utils/          # Markdown、SSE、格式化工具
+│   ├── legacy/             # 旧单文件前端与旧 Nginx 配置归档
+│   ├── Dockerfile          # Node 构建 + Nginx 运行的多阶段镜像
+│   ├── nginx.conf          # 静态页面托管 + /api/ 反向代理
+│   └── package.json
 ├── script/
 │   └── files_system_tools.py
 └── docker-compose.yml      # 五服务编排：backend / frontend(nginx) / db(postgres) / redis / ollama
@@ -120,6 +126,7 @@ docker exec -it my_ollama ollama pull qwen2.5:0.5b
 |---|---|---|
 | `/api/register` | POST | 用户注册 |
 | `/api/login` | POST | 登录，返回 access_token + refresh_hash |
+| `/api/account` | DELETE | 注销当前账号，删除用户、模型配置、会话、长期记忆与 Agent 缓存（需鉴权） |
 | `/api/agent_config` | POST | 创建/更新当前用户的模型配置（需鉴权） |
 | `/api/chat` | POST | 与 Agent 对话，SSE 流式返回（需鉴权） |
 | `/api/agent/status` | GET | 查询指定会话的消息/工具/上下文占用统计（需鉴权） |

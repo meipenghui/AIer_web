@@ -16,6 +16,10 @@ class UserLogin(BaseModel):
     password: str
 
 
+class RefreshTokenRequest(BaseModel):
+    refresh_token: str
+
+
 # 支持的 Provider 列表（可以根据你的项目实际支持情况扩展）
 ProviderType = Literal[
     "openai",
@@ -23,7 +27,6 @@ ProviderType = Literal[
     "anthropic",
     "ollama",
     "google_genai",
-    # 👇 新增国内大厂
     "volcengine",  # 字节跳动（火山引擎/豆包）
     "tencent",  # 腾讯（混元）
     "qwen",  # 阿里（通义千问）
@@ -66,13 +69,23 @@ class ChatRequest(BaseModel):
     thread_id: int
 
 
+class ApprovalDecision(BaseModel):
+    type: Literal["approve", "reject"]
+    message: Optional[str] = None
+
+
+class ResumeChatRequest(BaseModel):
+    thread_id: int
+    decisions: List[ApprovalDecision]
+
+
 class AgentStatusResponse(BaseModel):
     thread_id: str
-    message_count: int          # 历史对话总条数
-    human_message_count: int    # 用户发了多少条
-    ai_message_count: int       # AI 回复了多少条
-    tool_call_count: int        # 历史调用了多少次工具
-    estimated_tokens: int       # 当前上下文的 Token 估算占用
-    context_window_limit: int   # 模型的上下文上限（用于计算百分比）
-    usage_percentage: float     # 占用百分比 (0-100)
-    system_message: str         # 模型目前去除基本系统提示词部分的注入系统提示词
+    message_count: int  # 历史对话总条数
+    human_message_count: int  # 用户发了多少条
+    ai_message_count: int  # AI 回复了多少条
+    tool_message_count: int  # 工具消息数量
+    tool_call_count: int  # 历史调用了多少次工具
+    estimated_tokens: int  # 当前上下文的 Token 估算占用
+    context_window_limit: int  # 模型的上下文上限（用于计算百分比）
+    usage_percentage: float  # 占用百分比 (0-100)

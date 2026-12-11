@@ -507,3 +507,80 @@ async def bocha_websearch_tool(query: str, count: int = 5) -> str:
             return "❌ 搜索请求超时，请稍后再试。"
         except Exception as e:
             return f"❌ 搜索API发生异常: {str(e)}"
+
+import httpx   #异步URL访问
+@tool
+async def web_search(query:str,count:int=5):
+    """
+    当需要联网搜索最新信息、新闻或实时数据时使用此工具。传入精准的搜索关键词，不要传长句。
+
+    参数:
+    - query: 搜索关键词
+    - count: 返回的搜索结果数量，默认为5
+
+    返回:
+    - 搜索结果的详细信息，包括网页标题、网页URL、网页摘要。
+    """
+    try:
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            response = await client.post(
+                "https://api.deepseek.com/v1/tools/search",
+                headers={
+                    "Authorization": f"Bearer {config.DEEPSEEK_API_KEY}",
+                    "Content-Type": "application/json"
+                },
+                json={
+                    "query": query,
+                    "count": count,
+                    "need_content": False, # 建议先别开 true，见下方解释
+                }
+            )
+        response.raise_for_status()
+        data = response.json()
+
+        # 假设接口返回的 JSON 里，results 是搜索结果的列表
+        # 你需要根据官方文档的返回格式进行解析，提取出标题和摘要
+        results = data.get("results", [])
+        if not results:
+            return "未搜索到相关结果。"
+            
+        # 把 JSON 拼成大模型容易阅读的纯文本
+        formatted_results = ""
+        for idx, item in enumerate(results):
+            formatted_results += f"[{idx+1}] 标题：{item.get('title')}\n摘要：{item.get('summary')}\n链接：{item.get('url')}\n\n"
+            
+        return formatted_results  
+    except Exception as e:
+        return f"搜索工具执行失败，错误信息：{str(e)}"
+
+@tool
+async def fetch(url:str):
+    """
+    当需要爬取特定网页内容时时使用此工具。传入精准的网页URL。
+
+    参数:
+    - url:待爬取网页URL
+
+    返回:
+    - 工具爬取详细信息，包括网页URL、爬取内容。
+    """
+    try:
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            response = await client.post(
+                "https://api.deepseek.com/v1/tools/fetch",
+                headers={
+                    "Authorization": f"Bearer {config.DEEPSEEK_API_KEY}",
+                    "Content-Type": "application/json"
+                },
+                json={
+                    "url": url,
+                }
+            )
+        response.raise_for_status()
+        page = response.json()
+
+        formatted_results = f"链接：{url}\n标题：{page['title']}\n网页内容：{page['content']}\n\n"
+            
+        return formatted_results  
+    except Exception as e:
+        return f"网页爬取工具执行失败，错误信息：{str(e)}"

@@ -109,6 +109,6 @@ async def ac_token_was_blocked(
     payload = decode_access_token(access_token)
     jti = payload["jti"]
     jti = await redis.get(
-        jti
+        f"blacklist:{jti}"
     )  # 查询键名为jti的值，若存在则返回值为""空字符串,若不存在则返回值为None
     return jti is not None  # Ture代表token在阻塞列表内，反之不在

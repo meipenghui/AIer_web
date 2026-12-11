@@ -1,19 +1,68 @@
 import json
 import traceback
 import time
+from typing import Any
 from langchain_core.messages import HumanMessage
 from langchain_core.runnables import RunnableConfig
 from langchain_core.runnables import Runnable
 
 #添加花费单次用时与tokens消耗的流式输出调用
-async def sse_generator(user_agent:Runnable, message: str, config: RunnableConfig):
+async def _pending_approval_events(user_agent: Runnable, config: RunnableConfig):
+    """把 LangGraph 的中断状态转成前端可渲染的审批请求事件。"""
+    aget_state = getattr(user_agent, "aget_state", None)
+    if aget_state is None:
+        return
+
+    try:
+        snapshot = await aget_state(config)
+    except Exception as exc:
+        print(f"⚠️ [SSE] 读取中断状态失败: {exc}")
+        return
+
+    for interrupt in getattr(snapshot, "interrupts", ()) or ():
+        value = getattr(interrupt, "value", None)
+        if not isinstance(value, dict) or "action_requests" not in value:
+            continue
+        payload = {
+            "type": "approval_request",
+            "interrupt_id": getattr(interrupt, "id", None),
+            "action_requests": value.get("action_requests", []),
+            "review_configs": value.get("review_configs", []),
+        }
+        yield f"data: {json.dumps(payload, ensure_ascii=False, default=str)}\n\n"
+
+
+async def _final_text_events(user_agent: Runnable, config: RunnableConfig):
+    """Fallback for providers that return a whole answer instead of streaming tokens."""
+    aget_state = getattr(user_agent, "aget_state", None)
+    if aget_state is None:
+        return
+    try:
+        snapshot = await aget_state(config)
+    except Exception:
+        return
+    messages = getattr(snapshot, "values", {}).get("messages", [])
+    if not messages:
+        return
+    message = messages[-1]
+    if getattr(message, "type", None) != "ai":
+        return
+    if getattr(message, "tool_calls", None):
+        return
+    content = getattr(message, "content", None)
+    if isinstance(content, str) and content.strip():
+        yield f"data: {json.dumps({'text': content}, ensure_ascii=False)}\n\n"
+
+
+async def sse_generator(user_agent: Runnable, agent_input: Any, config: RunnableConfig):
     start_time = time.time()
     total_tokens = 0
+    text_emitted = False
     has_thought = False # 👈 新增：标记是否已经发过思考提示
     try:
         print("🚀 [SSE] 生成器已启动，准备调用 Agent...")
         async for event in user_agent.astream_events(
-            {"messages": [HumanMessage(content=message.strip())]},
+            agent_input,
             version="v2",
             config=config,
         ):  
@@ -29,6 +78,7 @@ async def sse_generator(user_agent:Runnable, message: str, config: RunnableConfi
                 chunk = event["data"]["chunk"]
                 # 👇 提取模型输出文本
                 if chunk.content:
+                    text_emitted = True
                     # 👇 直接把内容拼到 data: 后面，不要 json.dumps！
                     # 注意：如果大模型生成的内容里自带换行符 \n，会导致 SSE 格式断裂。
                     # 所以最安全的做法是把内容转义或者用 JSON。
@@ -66,6 +116,15 @@ async def sse_generator(user_agent:Runnable, message: str, config: RunnableConfi
                     usage = output.usage_metadata
                     if usage:  
                         total_tokens += usage.get("total_tokens", 0)  # 累加 Token         
+        # 非流式模型兜底：整段回答只会在最终 state 里出现
+        if not text_emitted:
+            async for fallback_event in _final_text_events(user_agent, config):
+                yield fallback_event
+
+        # 流结束后检查是否有待审批的中断
+        async for approval_event in _pending_approval_events(user_agent, config):
+            yield approval_event
+
     except Exception as e:
         # 这一行会在终端打印完整的、极其详细的红色报错堆栈！
         traceback.print_exc()

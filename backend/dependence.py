@@ -41,4 +41,6 @@ async def get_current_user(
     # 取出属性
     id = payload["id"]
     user_orm = await db.get(User, id)
+    if user_orm is None:
+        raise HTTPException(status_code=401, detail="用户不存在或已被删除")
     return user_orm  # 返回access token对应的用户对象

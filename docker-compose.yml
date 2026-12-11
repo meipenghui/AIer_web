@@ -27,13 +27,12 @@ services:
       - ollama
 
   frontend:
-    image: nginx:alpine
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
     container_name: my_nginx_frontend
     ports:
       - "8080:80"
-    volumes:
-      - ./frontend:/usr/share/nginx/html:ro
-      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
     depends_on:
       - backend
 
@@ -51,7 +50,6 @@ services:
       - "5433:5432"         # 暴露给宿主机，方便你用 Navicat/DBeaver 连接
     volumes:
       - pgdata:/var/lib/postgresql/data
-    restart: always
 
   # ==========================================
   # 👇 新增 Redis 服务
@@ -63,8 +61,6 @@ services:
       - "6378:6379"         # 暴露给宿主机，方便本地调试
     volumes:
       - redisdata:/data     # 持久化 Redis 数据
-    restart: always
-
   # ==========================================
   # 👇 新增 Ollama 服务（本地大模型推理）
   # ==========================================
@@ -74,8 +70,8 @@ services:
     ports:
       - "11433:11434"       # 暴露给宿主机，方便本地调试/拉取模型
     volumes:
-      - ollama_data:/root/.ollama   # 持久化模型数据（下载的模型不丢）
-    restart: always
+        #- ollama_data:/root/.ollama   # 持久化模型数据（下载的模型不丢）
+      - F:/ollama_model:/root/.ollama/models
     # 拉取模型示例（容器启动后执行）：
     # docker exec -it my_ollama ollama pull qwen2.5:0.5b
     # 后端容器内访问地址：http://ollama:11434 （OpenAI 兼容端点为 http://ollama:11434/v1）
@@ -90,4 +86,4 @@ services:
 volumes:
   pgdata:
   redisdata:
-  ollama_data:
+  #ollama_data:

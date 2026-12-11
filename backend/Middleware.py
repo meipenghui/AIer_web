@@ -67,11 +67,10 @@ class DynamicMemoryMiddleware(AgentMiddleware):
         【项目长期记忆系统】
         你拥有一个专属的长期记忆文件：`.agent/memory.md`。
         - 如果该文件有内容，我已在下方附上，请务必遵守其中的规范和踩坑经验。
-        - 如果该文件为空或不存在（下方显示“暂无历史记忆”），说明这是一个新项目。请你在初步探索项目（如使用 list_directory, read_file 阅读核心文件）后，主动使用 `create_file` 工具创建 `.agent/memory.md`，并将你了解到的项目架构、技术栈、核心配置记录下来。
+        - 如果该文件为空或不存在（下方显示“暂无历史记忆”），说明这是一个新项目。请你在初步探索项目（如使用 ls, read_file 阅读核心文件）后，主动使用 `write_file` 工具创建 `.agent/memory.md`，并将你了解到的项目架构、技术栈、核心配置记录下来。
         - 在你执行任务的过程中，如果发现了新的重要规范或解决了复杂的 Bug，请使用 `edit_file` 将经验追加写入该文件。
         - 当你更新 .agent/memory.md 时，必须使用追加模式（Append），绝对禁止修改文件头部的标题和已有的历史条目。
         【当前项目记忆】
-        - 测试提示词
         """
         injected_text = f"{memory_instruction}\n{memory_text}"
 
