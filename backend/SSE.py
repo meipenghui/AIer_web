@@ -6,7 +6,8 @@ from langchain_core.messages import HumanMessage
 from langchain_core.runnables import RunnableConfig
 from langchain_core.runnables import Runnable
 
-#添加花费单次用时与tokens消耗的流式输出调用
+
+# 添加花费单次用时与tokens消耗的流式输出调用
 async def _pending_approval_events(user_agent: Runnable, config: RunnableConfig):
     """把 LangGraph 的中断状态转成前端可渲染的审批请求事件。"""
     aget_state = getattr(user_agent, "aget_state", None)
@@ -58,21 +59,21 @@ async def sse_generator(user_agent: Runnable, agent_input: Any, config: Runnable
     start_time = time.time()
     total_tokens = 0
     text_emitted = False
-    has_thought = False # 👈 新增：标记是否已经发过思考提示
+    has_thought = False  # 👈 新增：标记是否已经发过思考提示
     try:
         print("🚀 [SSE] 生成器已启动，准备调用 Agent...")
         async for event in user_agent.astream_events(
             agent_input,
             version="v2",
             config=config,
-        ):  
+        ):
             tool_name = event.get("name", "")
             # 👇 1. 监听模型开始新一轮思考，发送提示，提升用户体验
             if event["event"] == "on_chat_model_start":
-                if has_thought ==False:
-                # 当模型开始新一轮思考时，可以先给前端发个信号
+                if has_thought == False:
+                    # 当模型开始新一轮思考时，可以先给前端发个信号
                     yield f"data: {json.dumps({'status': '🧠 正在思考下一步行动...'}, ensure_ascii=False)}\n\n"
-                    has_thought =True
+                    has_thought = True
             # 👇 2. 监听模型输出文本与思考（思维链）过程
             elif event["event"] == "on_chat_model_stream":
                 chunk = event["data"]["chunk"]
@@ -90,15 +91,17 @@ async def sse_generator(user_agent: Runnable, agent_input: Any, config: Runnable
                     if reasoning:
                         # 用 type="reasoning" 标记，前端收到后显示在折叠面板里
                         yield f"data: {json.dumps({'type': 'reasoning', 'text': reasoning}, ensure_ascii=False)}\n\n"
-            # 👇 3. 监听工具开始执行  
+            # 👇 3. 监听工具开始执行
             elif event["event"] == "on_tool_start":
                 # 👇  监听 TodoList中间件工具（write_todos）的更新事件,对于特定工具的流式打印，没有特定钩子
                 if tool_name == "write_todos":
                     tool_input = event["data"].get("input", {})
                     # 获取 Agent 刚刚生成的待办列表参数
                     if isinstance(tool_input, str):
-                        try: tool_input = json.loads(tool_input)
-                        except: tool_input = {}
+                        try:
+                            tool_input = json.loads(tool_input)
+                        except:
+                            tool_input = {}
                     todos = tool_input.get("todos", [])
                     if todos:
                         yield f"data: {json.dumps({'type': 'todos', 'todos': todos}, ensure_ascii=False)}\n\n"
@@ -114,8 +117,8 @@ async def sse_generator(user_agent: Runnable, agent_input: Any, config: Runnable
                 output = event["data"].get("output")
                 if output and hasattr(output, "usage_metadata"):
                     usage = output.usage_metadata
-                    if usage:  
-                        total_tokens += usage.get("total_tokens", 0)  # 累加 Token         
+                    if usage:
+                        total_tokens += usage.get("total_tokens", 0)  # 累加 Token
         # 非流式模型兜底：整段回答只会在最终 state 里出现
         if not text_emitted:
             async for fallback_event in _final_text_events(user_agent, config):
@@ -131,15 +134,17 @@ async def sse_generator(user_agent: Runnable, agent_input: Any, config: Runnable
         # 把错误也发给前端，防止前端黑屏
         yield f"data: {json.dumps({'error': str(e)}, ensure_ascii=False)}\n\n"
     finally:
-            # 3. 任务结束，计算总用时
-            end_time = time.time()
-            duration = round(end_time - start_time, 2)  #内置函数round：用来对浮点数（小数）进行四舍五入,这里保留两位。
-            
-            # 推送最终汇总数据
-            summary = {
-                "type": "task_summary",
-                "total_tokens": total_tokens,
-                "duration_seconds": duration
-            }
-            yield f"data: {json.dumps(summary, ensure_ascii=False)}\n\n"  # \n\n 标识一个事件（Event）结束
-            yield "data: [DONE]\n\n"  # [DONE]\n\n 标识整个流式任务彻底全部结束
+        # 3. 任务结束，计算总用时
+        end_time = time.time()
+        duration = round(
+            end_time - start_time, 2
+        )  # 内置函数round：用来对浮点数（小数）进行四舍五入,这里保留两位。
+
+        # 推送最终汇总数据
+        summary = {
+            "type": "task_summary",
+            "total_tokens": total_tokens,
+            "duration_seconds": duration,
+        }
+        yield f"data: {json.dumps(summary, ensure_ascii=False)}\n\n"  # \n\n 标识一个事件（Event）结束
+        yield "data: [DONE]\n\n"  # [DONE]\n\n 标识整个流式任务彻底全部结束

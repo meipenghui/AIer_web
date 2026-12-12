@@ -23,36 +23,12 @@ class Base(DeclarativeBase):
     pass
 
 
-# Mapped[int]声明字段的 Python 类型，mapped_column声明字段的数据库属性（类型、约束、默认值等）
-class User(Base):
-    __tablename__ = "users"  # 表名（必填）
+class Model_Config(Base):
+    """模型配置表"""
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    username: Mapped[str] = mapped_column(
-        String(50), nullable=False, index=True, unique=True
-    )
-    hash_password: Mapped[str] = mapped_column(String(255))
-    age: Mapped[int] = mapped_column(Integer, default=0)
-    is_verified: Mapped[bool] = mapped_column(
-        Boolean, default=False, server_default=expression.false()
-    )
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
-        server_default=func.now(),  # 数据库侧默认值
-    )
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
-        server_default=func.now(),
-        onupdate=func.now(),  # 更新时自动刷新
-    )
+    __tablename__ = "Model_Config_table"
 
-
-class Agent_Config(Base):
-    """注意:用户智能体配置表对用户表为一对一关系，用户注销后需要连表删除，反之不用"""
-
-    __tablename__ = "user_model_configs"
-
-    id: Mapped[int] = mapped_column(
+    ID: Mapped[int] = mapped_column(
         Integer,
         primary_key=True,
     )
@@ -71,6 +47,96 @@ class Agent_Config(Base):
     # 网络容错
     timeout: Mapped[float] = mapped_column(Float, default=60.0)
     max_retries: Mapped[int] = mapped_column(Integer, default=2)
+
+    # 记录时间戳
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),  # 数据库侧默认值
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        onupdate=func.now(),  # 更新时自动刷新
+    )
+
+
+class Project_Table(Base):
+    """项目配置表"""
+
+    __tablename__ = "Project_table"
+
+    ID: Mapped[int] = mapped_column(
+        Integer,
+        primary_key=True,
+    )
+
+    # 核心身份标识
+    Project_Name: Mapped[str] = mapped_column(String(100), nullable=False, unique=True)
+    Workspace_Path: Mapped[str] = mapped_column(
+        String(500), nullable=False, unique=True
+    )
+
+    # 记录时间戳
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),  # 数据库侧默认值
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        onupdate=func.now(),  # 更新时自动刷新
+    )
+
+
+class Session_Table(Base):
+    """项目会话表"""
+
+    __tablename__ = "Session_table"
+
+    ID: Mapped[int] = mapped_column(
+        Integer,
+        primary_key=True,
+    )
+
+    # 核心身份标识
+    Session_Name: Mapped[str] = mapped_column(String(50), nullable=False, unique=True)
+    Project_Name: Mapped[str] = mapped_column(
+        String(50),
+        oreignKey("Project_table.Project_Name", ondelete="CASCADE"),
+        nullable=False,
+    )
+    Model_Cfg_ID: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey(
+            "Model_Config.ID",
+        ),
+        nullable=False,
+    )
+    # 记录时间戳
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),  # 数据库侧默认值
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        onupdate=func.now(),  # 更新时自动刷新
+    )
+
+
+class Email_Table(Base):
+    """邮箱配置表"""
+
+    __tablename__ = "Email_table"
+
+    id: Mapped[int] = mapped_column(
+        Integer,
+        primary_key=True,
+    )
+
+    # 核心身份标识
+    # Workspace_Path: Mapped[str] = mapped_column(String(50), nullable=False)
+    # Project_Name: Mapped[str] = mapped_column(String(100), nullable=False)
 
     # 记录时间戳
     created_at: Mapped[datetime] = mapped_column(

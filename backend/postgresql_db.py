@@ -1,6 +1,6 @@
 from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker, AsyncSession
 from config import config
-from models import User, Agent_Config, Base
+from models import Model_Config, Base
 
 # 创建数据库引擎
 engine = create_async_engine(
